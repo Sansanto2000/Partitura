@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partituras</title>
+<style>/*CSS*/</style>
+<style id="page-size"></style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <input id="title" class="grow" placeholder="Título" maxlength="120" aria-label="Título">
+    <input id="composer" placeholder="Autor" maxlength="120" aria-label="Autor">
+    <button id="play" class="primary" title="Tararear (Espacio)">▶ Tararear</button>
+    <button id="print" title="Imprimir o guardar como PDF (Ctrl+P)">Imprimir</button>
+    <details id="menu">
+      <summary title="Más opciones">☰</summary>
+      <div>
+        <button id="new">Nueva partitura</button>
+        <button id="open">Abrir archivo… <kbd>Ctrl O</kbd></button>
+        <button id="save">Guardar archivo <kbd>Ctrl S</kbd></button>
+        <button id="blank">Imprimir hoja pentagramada…</button>
+        <label>Papel <select id="paper"><option value="a4">A4</option><option value="letter">Carta</option></select></label>
+        <label><input type="checkbox" id="sound"> Sonar al escribir</label>
+        <button id="help-open">Ayuda y atajos <kbd>?</kbd></button>
+      </div>
+    </details>
+  </div>
+  <div class="bar scroll">
+    <label>Clave <select id="clef"><option value="treble">Sol</option><option value="bass">Fa</option></select></label>
+    <label>Armadura <select id="key"></select></label>
+    <label>Compás <select id="time"></select></label>
+    <label>Tempo <input id="tempo" type="number" min="30" max="300" step="1"></label>
+    <span class="grow"></span>
+    <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
+    <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+    <button id="zoom-out" title="Alejar">−</button>
+    <button id="zoom-in" title="Acercar">+</button>
+  </div>
+  <div class="bar tools scroll">
+    <span class="group" id="durations"></span>
+    <span class="group">
+      <button id="dot" title="Puntillo ( . )">•</button>
+      <button id="rest" title="Silencio (R)">Silencio</button>
+      <button id="tie" title="Ligadura (T)">⁀ Ligar</button>
+      <button id="triplet" title="Tresillo (V)">3</button>
+    </span>
+    <span class="group">
+      <button data-acc="-1" title="Bemol ( - )">♭</button>
+      <button data-acc="0" title="Becuadro (N)">♮</button>
+      <button data-acc="1" title="Sostenido ( + )">♯</button>
+    </span>
+    <span class="group" id="notes"></span>
+    <span class="group">
+      <button id="repeat-start" title="Abrir repetición en este compás ( [ )">𝄆</button>
+      <button id="repeat-end" title="Cerrar repetición en este compás ( ] )">𝄇</button>
+      <button id="delete" title="Borrar (Supr)">⌫</button>
+    </span>
+  </div>
+  <div class="bar">
+    <label>Acorde <input id="chord" size="8" maxlength="16" title="Cifrado de la nota seleccionada (K)"></label>
+    <label class="grow">Letra <input id="lyric" maxlength="32" title="Sílaba de la nota seleccionada (L). Espacio pasa a la siguiente"></label>
+    <output id="status" aria-live="polite"></output>
+  </div>
+</header>
+<main id="main">
+  <p id="hint">Hacé clic en el pentagrama o tocá <kbd>A</kbd>–<kbd>G</kbd> para escribir la primera nota.</p>
+  <div id="pages"></div>
+  <div id="blank-page"></div>
+</main>
+
+<dialog id="help">
+  <h2>Cómo se usa</h2>
+  <p>Clic en el pentagrama para poner una nota; clic sobre una nota para seleccionarla. <kbd>Esc</kbd> vuelve al final.</p>
+  <table>
+    <tr><th><kbd>C D E F G A B</kbd></th><td>Do Re Mi Fa Sol La Si</td></tr>
+    <tr><th><kbd>1 2 3 4 5</kbd></th><td>Redonda, blanca, negra, corchea, semicorchea</td></tr>
+    <tr><th><kbd>↑ ↓</kbd></th><td>Subir o bajar la nota (con <kbd>Shift</kbd>, una octava)</td></tr>
+    <tr><th><kbd>← →</kbd></th><td>Moverse (con <kbd>Shift</kbd>, seleccionar varias)</td></tr>
+    <tr><th><kbd>+ - N</kbd></th><td>Sostenido, bemol, becuadro</td></tr>
+    <tr><th><kbd>. R T V</kbd></th><td>Puntillo, silencio, ligadura, tresillo</td></tr>
+    <tr><th><kbd>K L</kbd></th><td>Escribir acorde o letra</td></tr>
+    <tr><th><kbd>[ ]</kbd></th><td>Barras de repetición</td></tr>
+    <tr><th><kbd>Espacio</kbd></th><td>Tararear desde la selección, o detener</td></tr>
+    <tr><th><kbd>Ctrl C X V A Z Y</kbd></th><td>Copiar, cortar, pegar, todo, deshacer, rehacer</td></tr>
+  </table>
+  <p>El trabajo se guarda solo en este navegador. Para conservarlo o llevarlo a otro equipo usá «Guardar archivo».</p>
+  <p class="small">Signos musicales: Bravura © Steinberg, licencia SIL OFL 1.1.</p>
+  <form method="dialog"><button class="primary">Entendido</button></form>
+</dialog>
+
+<dialog id="blank-dialog">
+  <h2>Hoja pentagramada</h2>
+  <form method="dialog">
+    <label>Clave <select id="blank-clef"><option value="">Sin clave</option><option value="treble">Sol</option><option value="bass">Fa</option></select></label>
+    <label>Pentagramas <select id="blank-staves"><option>8</option><option>10</option><option selected>12</option><option>14</option></select></label>
+    <button value="cancel">Cancelar</button>
+    <button value="print" class="primary">Imprimir</button>
+  </form>
+</dialog>
+
+<input type="file" id="file" accept=".json,.partitura,application/json" hidden>
+<div id="toast" role="status"></div>
+<svg id="defs" width="0" height="0" aria-hidden="true"><defs></defs></svg>
+<script>/*JS*/</script>
+</body>
+</html>
