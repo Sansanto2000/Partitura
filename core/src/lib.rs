@@ -48,7 +48,7 @@ pub fn respond(editor: &mut Editor, input: &str) -> Value {
                     "dur": editor.dur,
                     "dot": editor.dot,
                     "triplet": editor.triplet,
-                    "tie": head.is_some_and(|e| e.tie),
+                    "tie": at.is_some_and(|i| editor.score.events[i].tie),
                     "pitch": head.and_then(|e| e.pitch),
                     "chord": head.map(|e| e.chord.as_str()),
                     "lyric": head.map(|e| e.lyric.as_str()),

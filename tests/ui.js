@@ -30,7 +30,7 @@ const url = "file://" + path.join(__dirname, "..", "dist", "partituras.html");
   await keys("3 c d e f 4 g a b C 3 . e 4 d 2 c");
   await keys("[ 3 r e 4 f + g 3 a");
   await keys("v 4 g a b v 3 g 2 c t ] 5 c d e f g a b c 3 g 1 c");
-  assert.strictEqual((await events()).length, 32, "se cargaron las notas");
+  assert.strictEqual((await events()).length, 31, "se cargaron las notas");
 
   // Acordes y letra con avance automático.
   await page.evaluate(() => edit("select", { index: 0, extend: false }));
@@ -68,6 +68,14 @@ const url = "file://" + path.join(__dirname, "..", "dist", "partituras.html");
   // Elegir figura después de escribir afecta solo a la nota siguiente.
   await keys("3 c 4 d");
   assert.deepStrictEqual((await events()).slice(-2).map((e) => e.dur), [4, 8]);
+  await keys("Backspace Backspace");
+
+  // Ligar notas distintas: no cambia alturas y dibuja el arco.
+  const pitches = async () => (await events()).map((e) => e.pitch?.d);
+  await keys("Escape 3 a t f");
+  const linked = await pitches();
+  assert.notStrictEqual(linked.at(-1), linked.at(-2));
+  assert.ok(await page.locator("path.slur").count() > 0);
   await keys("Backspace Backspace");
 
   // Autoguardado.

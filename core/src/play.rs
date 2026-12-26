@@ -10,6 +10,8 @@ pub struct Tone {
     /// Segundos desde el comienzo.
     pub start: f64,
     pub len: f64,
+    /// Se canta de corrido desde la nota anterior.
+    pub legato: bool,
     /// Índice del evento, para resaltarlo.
     pub i: usize,
 }
@@ -46,7 +48,10 @@ pub fn sequence(score: &Score, from: usize) -> Vec<Tone> {
         let midi = e.pitch.map(|p| p.midi());
         match out.last_mut() {
             Some(last) if tied && midi.is_some() && last.midi == midi => last.len += len,
-            _ => out.push(Tone { midi, start: t, len, i }),
+            last => {
+                let legato = tied && midi.is_some() && last.is_some_and(|l| l.midi.is_some());
+                out.push(Tone { midi, start: t, len, legato, i });
+            }
         }
         tied = e.tie;
         t += len;

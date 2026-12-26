@@ -128,7 +128,8 @@ const pitchName = (p) => NAMES[((p.d % 7) + 7) % 7] + ["𝄫", "♭", "", "♯",
 function describe() {
   const { state, score } = view;
   const off = state.balance ? ` · compás con figuras de ${state.balance > 0 ? "más" : "menos"}` : "";
-  if (state.head === null) return `${DURS[state.dur]}${state.dot ? " con puntillo" : ""} · al final${off}`;
+  const linked = state.tie ? " · ligada a la siguiente" : "";
+  if (state.head === null) return `${DURS[state.dur]}${state.dot ? " con puntillo" : ""} · al final${linked}${off}`;
   const e = score.events[state.head];
   const extra = (e.dot ? " con puntillo" : "") + (e.triplet ? " (tresillo)" : "");
   const many = state.range[1] - state.range[0];
@@ -200,22 +201,30 @@ function context() {
 }
 
 /** Una nota con timbre de boca cerrada ("mmm"). */
-function hum(ctx, out, midi, at, len) {
-  const freq = 440 * 2 ** ((midi - 69) / 12);
+function hum(ctx, out, midi, at, len, slides = []) {
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+  const freq = hz(midi);
   ctx.humWave ??= ctx.createPeriodicWave(new Float32Array(9), new Float32Array([0, 1, 0.55, 0.28, 0.12, 0.09, 0.05, 0.03, 0.02]));
   const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
   const lfo = ctx.createOscillator(), depth = ctx.createGain();
   osc.setPeriodicWave(ctx.humWave);
   // La voz entra apenas por debajo de la nota y se acomoda.
   osc.frequency.setValueAtTime(freq * 0.975, at);
-  osc.frequency.exponentialRampToValueAtTime(freq, at + 0.06);
+  osc.frequency.exponentialRampToValueAtTime(freq, at + Math.min(0.06, (slides[0]?.[1] ?? at + len) / 2 - at / 2));
+  // Notas ligadas: la misma voz se desliza a la altura siguiente sin volver a atacar.
+  let previous = freq;
+  for (const [next, when] of slides) {
+    osc.frequency.setValueAtTime(previous, when - 0.012);
+    previous = hz(next);
+    osc.frequency.exponentialRampToValueAtTime(previous, when + 0.012);
+  }
   lfo.frequency.value = 5.2;
   depth.gain.setValueAtTime(0, at);
   depth.gain.setValueAtTime(0, at + Math.min(0.2, len));
   depth.gain.linearRampToValueAtTime(freq * 0.007, at + Math.min(0.45, len + 0.01));
   lfo.connect(depth).connect(osc.frequency);
   filter.type = "lowpass";
-  filter.frequency.value = Math.max(900, freq * 2.5);
+  filter.frequency.value = Math.max(900, ...[freq, ...slides.map(([m]) => hz(m))].map((f) => f * 2.5));
   const attack = Math.min(0.05, len * 0.3), release = Math.min(0.08, len * 0.3);
   gain.gain.setValueAtTime(0, at);
   gain.gain.linearRampToValueAtTime(0.32, at + attack);
@@ -242,7 +251,10 @@ function play() {
   const schedule = () => {
     while (next < tones.length && start + tones[next].start < audio.currentTime + 1.5) {
       const t = tones[next++];
-      if (t.midi !== null) hum(audio, out, t.midi, start + t.start, t.len);
+      const slur = [];
+      while (tones[next]?.legato) slur.push(tones[next++]);
+      const len = slur.reduce((sum, s) => sum + s.len, t.len);
+      if (t.midi !== null) hum(audio, out, t.midi, start + t.start, len, slur.map((s) => [s.midi, start + s.start]));
     }
   };
   const follow = () => {

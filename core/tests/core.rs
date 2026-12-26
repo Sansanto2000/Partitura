@@ -88,6 +88,7 @@ fn reproduce_repeticiones_y_ligaduras() {
     assert_eq!(tones.iter().map(|t| t.i).collect::<Vec<_>>(), vec![0, 1, 0, 1]);
     let mut ed = typed(&[0]);
     ed.apply(C::Tie);
+    ed.apply(C::Note { step: 0 });
     let tones = play::sequence(&ed.score, 0);
     assert_eq!(tones.len(), 1);
     assert!((tones[0].len - 2.0 * 60.0 / 90.0).abs() < 1e-9);
@@ -169,4 +170,47 @@ fn ninguna_secuencia_de_comandos_rompe_el_nucleo() {
         }
         play::sequence(&ed.score, 0);
     }
+}
+
+#[test]
+fn ligar_nunca_cambia_alturas() {
+    let pitches = |ed: &Editor| ed.score.events.iter().map(|e| e.pitch.unwrap().d).collect::<Vec<_>>();
+    // Cursor al final: queda ligada a la próxima, sin agregar nada.
+    let mut ed = typed(&[0]);
+    ed.apply(C::Tie);
+    assert_eq!(ed.score.events.len(), 1);
+    ed.apply(C::Note { step: 1 });
+    assert_eq!(pitches(&ed), vec![35, 36]);
+    let tones = play::sequence(&ed.score, 0);
+    assert_eq!(tones.iter().map(|t| t.legato).collect::<Vec<_>>(), vec![false, true]);
+    let svg = |ed: &Editor| layout(&ed.score, Paper::A4, None).pages.concat();
+    assert_eq!(svg(&ed).matches(r#"class="slur""#).count(), 1);
+
+    // Varias seleccionadas: un solo arco, y repetir lo quita.
+    let mut ed = typed(&[0, 2, 1, 4]);
+    let before = pitches(&ed);
+    ed.apply(C::SelectAll);
+    ed.apply(C::Tie);
+    assert_eq!(ed.score.events.iter().map(|e| e.tie).collect::<Vec<_>>(), vec![true, true, true, false]);
+    assert_eq!(svg(&ed).matches(r#"class="slur""#).count(), 1);
+    assert_eq!(pitches(&ed), before);
+    ed.apply(C::Tie);
+    assert!(ed.score.events.iter().all(|e| !e.tie));
+
+    // Una seleccionada se une con la siguiente; si suenan igual no hay arco de expresión.
+    let mut ed = typed(&[0, 0]);
+    ed.apply(C::Select { index: Some(0), extend: false });
+    ed.apply(C::Tie);
+    assert_eq!(play::sequence(&ed.score, 0).len(), 1);
+    assert_eq!(svg(&ed).matches(r#"class="slur""#).count(), 0);
+}
+
+#[test]
+fn la_ligadura_continua_en_el_renglon_siguiente() {
+    let mut ed = typed(&[0, 1, 2, 3].repeat(20));
+    ed.apply(C::SelectAll);
+    ed.apply(C::Tie);
+    let l = layout(&ed.score, Paper::A4, None);
+    assert!(l.systems.len() > 1);
+    assert_eq!(l.pages.concat().matches(r#"class="slur""#).count(), l.systems.len());
 }

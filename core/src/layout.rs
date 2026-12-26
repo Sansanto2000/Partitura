@@ -296,6 +296,92 @@ fn tie(out: &mut String, x1: f32, x2: f32, y: f32, below: bool) {
     );
 }
 
+/// Nota ubicada dentro de un sistema, para trazar ligaduras.
+struct Anchor {
+    i: usize,
+    x: f32,
+    y: f32,
+    stem: Option<Stem>,
+}
+
+/// Arco de expresión, con la curvatura necesaria para no tocar las notas intermedias.
+fn slur(out: &mut String, x1: f32, x2: f32, notes: &[&Anchor]) {
+    // Va del lado de las cabezas si todas las plicas suben.
+    let below = notes.iter().all(|n| n.stem.map_or(n.y > 0.0, |s| s.up));
+    let dir = if below { 1.0 } else { -1.0 };
+    // Punto más saliente de una nota hacia el lado del arco.
+    let edge = |n: &Anchor| {
+        let head = n.y + dir * 0.8;
+        match n.stem {
+            Some(s) if s.up != below => s.tip + dir * 0.4,
+            _ => head,
+        }
+    };
+    let (y1, y2) = (edge(notes[0]), edge(notes[notes.len() - 1]));
+    let span = (x2 - x1).max(0.1);
+    let mut bulge = (span * 0.08).clamp(1.1, 2.2);
+    for n in notes {
+        let f = (n.x + 0.6 - x1) / span;
+        if f > 0.08 && f < 0.92 {
+            let over = dir * (edge(n) - (y1 + (y2 - y1) * f));
+            bulge = bulge.max((over + 0.3) / (3.0 * f * (1.0 - f)));
+        }
+    }
+    let h = dir * bulge.min(12.0);
+    let inner = h - dir * 0.3;
+    let (a, b) = (x1 + span * 0.25, x2 - span * 0.25);
+    let _ = write!(
+        out,
+        r#"<path class="slur" d="M{x1:.2} {y1:.2}C{a:.2} {:.2} {b:.2} {:.2} {x2:.2} {y2:.2}C{b:.2} {:.2} {a:.2} {:.2} {x1:.2} {y1:.2}Z" fill="currentColor" stroke="currentColor" stroke-width="0.08"/>"#,
+        y1 + h, y2 + h, y2 + inner, y1 + inner
+    );
+}
+
+/// Traza las ligaduras de un sistema. `left` y `right` son sus bordes para las que continúan.
+fn draw_links(out: &mut String, score: &Score, anchors: &[Anchor], left: f32, right: f32) {
+    let ev = &score.events;
+    let Some(first) = anchors.first().map(|a| a.i) else { return };
+    let end = anchors[anchors.len() - 1].i + 1;
+    let linked = |i: usize| ev[i].tie && ev[i].pitch.is_some() && ev.get(i + 1).is_some_and(|n| n.pitch.is_some());
+    let find = |i: usize| anchors.iter().find(|a| a.i == i);
+    let below = |a: &Anchor| a.stem.map_or(a.y > 0.0, |s| s.up);
+
+    // Prolongación: pares de igual altura (o la que queda esperando la próxima nota).
+    for i in first.saturating_sub(1)..end {
+        let pending = i + 1 == ev.len() && ev[i].tie;
+        if !pending && !(linked(i) && ev[i].pitch == ev[i + 1].pitch) {
+            continue;
+        }
+        match (find(i), find(i + 1)) {
+            (Some(a), Some(b)) => tie(out, a.x + 1.2, b.x, a.y, below(a)),
+            (Some(a), None) => tie(out, a.x + 1.2, if pending { a.x + 3.2 } else { right }, a.y, below(a)),
+            (None, Some(b)) => tie(out, left.max(b.x - 2.5), b.x, b.y, below(b)),
+            (None, None) => {}
+        }
+    }
+
+    // Expresión: cadenas de notas ligadas que cambian de altura.
+    let mut s = first;
+    while s > 0 && linked(s - 1) {
+        s -= 1;
+    }
+    while s < end {
+        let mut t = s;
+        while linked(t) {
+            t += 1;
+        }
+        if (s..t).any(|i| ev[i].pitch != ev[i + 1].pitch) {
+            let part: Vec<&Anchor> = anchors.iter().filter(|a| a.i >= s && a.i <= t).collect();
+            if let (Some(a), Some(b)) = (part.first(), part.last()) {
+                let x1 = if a.i == s { a.x + 0.6 } else { left };
+                let x2 = if b.i == t { b.x + 0.6 } else { right };
+                slur(out, x1, x2, &part);
+            }
+        }
+        s = t + 1;
+    }
+}
+
 fn draw_note(out: &mut String, score: &Score, p: &Placed, stem: Option<Stem>, beamed: bool, y0: f32) {
     let e = &score.events[p.i];
     let x = p.x;
@@ -444,8 +530,6 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
     y += 1.0;
 
     let total = score.events.len();
-    // Ligadura que viene del sistema anterior.
-    let mut pending_tie = false;
     for (li, &(from, to)) in lines.iter().enumerate() {
         let group = &bars[from..to];
         let notes = group.iter().flat_map(|b| &b.items).filter_map(|it| score.events[it.i].pitch);
@@ -456,6 +540,9 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
             lo = lo.max(r + if r > 2.0 { 0.8 } else { 3.6 });
         }
         let has = |f: fn(&Event) -> bool| group.iter().flat_map(|b| &b.items).any(|it| f(&score.events[it.i]));
+        if has(|e| e.tie) {
+            (hi, lo) = (hi - 1.5, lo + 1.5);
+        }
         let chord_y = (hi - 0.8).min(-1.6);
         let tempo_room = if li == 0 { 2.8 } else { 0.0 };
         let head = -chord_y + if has(|e| !e.chord.is_empty()) { CHORD_SIZE } else { 0.0 } + tempo_room;
@@ -497,6 +584,8 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
             text(&mut ink, "tempo", MARGIN + 1.8, ty, 2.0, "start", &format!("= {}", score.tempo));
         }
         x = MARGIN + header_width(score, li == 0);
+        let left = x;
+        let mut anchors: Vec<Anchor> = Vec::new();
 
         let mut sys = System { page, y: y0, top: y, bottom: y + tall, first: group[0].start, end: group[0].start, xs: Vec::new() };
         for (bi, bar) in group.iter().enumerate() {
@@ -541,26 +630,8 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
                 sys.xs.push(p.x + 0.6);
                 sys.end = p.i + 1;
 
-                // Ligaduras.
-                let below = stems[k].is_some_and(|s| s.up) || e.pitch.is_some_and(|q| e.dur == 1 && y_of(score.clef, q.d) > 2.0);
                 if let Some(q) = e.pitch {
-                    let ny = y0 + y_of(score.clef, q.d);
-                    if pending_tie {
-                        tie(&mut ink, p.x - 2.0, p.x, ny, below);
-                        pending_tie = false;
-                    }
-                    let next = score.events.get(p.i + 1).and_then(|n| n.pitch);
-                    if e.tie && (next == Some(q) || p.i + 1 == total) {
-                        let inside = placed.get(k + 1).map(|n| n.x);
-                        let after = group.get(bi + 1).and_then(|b| b.items.first()).map(|it| x + 1.2 + it.before);
-                        match inside.or(after) {
-                            Some(nx) => tie(&mut ink, p.x + 1.2, nx, ny, below),
-                            None => {
-                                tie(&mut ink, p.x + 1.2, right, ny, below);
-                                pending_tie = p.i + 1 < total;
-                            }
-                        }
-                    }
+                    anchors.push(Anchor { i: p.i, x: p.x, y: y0 + y_of(score.clef, q.d), stem: stems[k] });
                 }
             }
             for g in &groups {
@@ -579,6 +650,7 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
                 line(&mut ink, x, y0, x, y0 + 4.0, 0.16);
             }
         }
+        draw_links(&mut ink, score, &anchors, left, right);
         pages[page].push_str(&out);
         pages[page].push_str(&ink);
         systems.push(sys);

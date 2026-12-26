@@ -11,7 +11,8 @@ El trabajo se guarda solo en el navegador. Para conservarlo o llevarlo a otro eq
 ## Qué hace
 
 - Un pentagrama en clave de sol o fa, con armadura, compás y tempo.
-- Redonda a semicorchea, silencios, puntillo, ligaduras, tresillos y repeticiones.
+- Redonda a semicorchea, silencios, puntillo, tresillos y repeticiones.
+- Ligaduras (`T`): entre notas iguales prolongan el sonido; entre distintas, se cantan de corrido. Seleccioná varias para un solo arco.
 - Acordes y letra.
 - Compases y barras automáticos; resalta en amarillo los que no cierran.
 - Tarareo desde el comienzo o desde la nota seleccionada.

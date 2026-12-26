@@ -223,28 +223,18 @@ impl Editor {
                 self.triplet = v;
                 self.each_selected(|e| e.triplet = v);
             }
-            Tie => {
-                let Some(i) = self.head().or_else(|| n.checked_sub(1)) else { return };
-                let Some(p) = self.score.events[i].pitch else { return };
-                self.snapshot();
-                let v = !self.score.events[i].tie;
-                self.score.events[i].tie = v;
-                if v {
-                    // Ligar la última nota agrega su continuación.
-                    if i + 1 == n {
-                        let mut next = self.score.events[i].clone();
-                        next.tie = false;
-                        next.chord.clear();
-                        next.lyric.clear();
-                        next.repeat_start = false;
-                        next.repeat_end = false;
-                        self.score.events.push(next);
-                        self.sel = None;
-                    } else if let Some(q) = &mut self.score.events[i + 1].pitch {
-                        *q = p;
+            // `tie` une con la siguiente: prolonga si suenan igual, si no es de expresión.
+            // Nunca cambia alturas.
+            Tie => match self.range() {
+                Some((a, b)) if b - a > 1 => {
+                    let linked = self.score.events[a..b - 1].iter().all(|e| e.tie || e.pitch.is_none());
+                    self.snapshot();
+                    for e in &mut self.score.events[a..b - 1] {
+                        e.tie = !linked && e.pitch.is_some();
                     }
                 }
-            }
+                _ => self.each_target(|e| e.tie = !e.tie && e.pitch.is_some()),
+            },
             Accidental { alter } => {
                 let alter = alter.clamp(-1, 1);
                 let key = self.score.key;
