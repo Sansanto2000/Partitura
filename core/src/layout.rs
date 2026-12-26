@@ -7,6 +7,8 @@ use std::fmt::Write;
 
 pub const SPACE_MM: f32 = 1.75;
 const MARGIN: f32 = 8.5;
+/// Margen superior de las hojas con música (25 mm).
+const TOP: f32 = 25.0 / SPACE_MM;
 /// Cabezas de sistema: tamaño de letra de cifrado y letra.
 const CHORD_SIZE: f32 = 2.2;
 const LYRIC_SIZE: f32 = 2.0;
@@ -517,7 +519,7 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
     let lines = break_lines(score, &bars, avail);
     let mut pages = vec![page_open(width, height)];
     let mut systems = Vec::new();
-    let mut y = MARGIN;
+    let mut y = TOP;
 
     if !score.title.is_empty() {
         text(&mut pages[0], "title", width / 2.0, y + 3.0, 4.2, "middle", &score.title);
@@ -549,9 +551,9 @@ pub fn layout(score: &Score, paper: Paper, sel: Option<(usize, usize)>) -> Layou
         let lyric_y = (lo + 2.2).max(7.0);
         let foot = if has(|e| !e.lyric.is_empty()) { lyric_y + 1.0 } else { lo.max(5.0) };
         let tall = head + foot + 2.5;
-        if y + tall > height - MARGIN && y > MARGIN + 0.1 {
+        if y + tall > height - MARGIN && y > TOP + 0.1 {
             pages.push(page_open(width, height));
-            y = MARGIN;
+            y = TOP;
         }
         let page = pages.len() - 1;
         let y0 = y + head;
