@@ -4,70 +4,106 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Partituras</title>
-<style>:root { --line: #e3e0da; --accent: #2f5fd0; --bg: #f4f2ee; }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
-body { display: flex; flex-direction: column; background: var(--bg); color: #1b1b1b; font: 14px system-ui, sans-serif; }
-header { background: #fff; border-bottom: 1px solid var(--line); padding: 2px 8px; }
-.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 3px 0; }
-.grow { flex: 1; }
-@media (max-width: 700px) {
-  .bar.scroll { flex-wrap: nowrap; overflow-x: auto; }
-  .bar.scroll > * { flex: none; }
+<style>/* Tema claro por defecto; el oscuro sigue al sistema salvo que se elija otro. */
+:root { color-scheme: light; --bg: #eceae6; --surface: #fff; --ink: #1c1d22; --muted: #6d6f78; --line: #e2e0db; --hover: #eef1fb; --accent: #4361d8; --shadow: 0 6px 24px #1c1d2224; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --bg: #15161a; --surface: #23252c; --ink: #ececf0; --muted: #9a9ca8; --line: #353842; --hover: #30333d; --accent: #6d87f0; --shadow: 0 6px 24px #0008; }
 }
-.group { display: inline-flex; gap: 2px; padding-right: 8px; border-right: 1px solid var(--line); }
-.group:last-child { border: 0; }
-button, select, input, summary { font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 6px; min-height: 32px; padding: 2px 9px; }
-button, summary { cursor: pointer; min-width: 34px; }
-button:hover, summary:hover { background: #eef2fb; }
-button:disabled { opacity: .35; cursor: default; }
-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.primary:hover { background: #244da8; }
-label { display: inline-flex; align-items: center; gap: 4px; color: #666; }
-label input, label select { color: #1b1b1b; }
-label.grow input { flex: 1; min-width: 80px; }
-#title { font-weight: 600; min-width: 140px; }
-#tempo { width: 66px; }
-#durations svg { width: 18px; height: 28px; display: block; }
-#notes button { min-width: 38px; }
-#status { color: #666; min-width: 150px; text-align: right; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #15161a; --surface: #23252c; --ink: #ececf0; --muted: #9a9ca8; --line: #353842; --hover: #30333d; --accent: #6d87f0; --shadow: 0 6px 24px #0008; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; }
+button, select, input, summary { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 10px; min-height: 36px; padding: 2px 10px; }
+select, input:not([type="checkbox"]) { background: var(--surface); border: 1px solid var(--line); }
+button, summary { cursor: pointer; min-width: 36px; transition: background .12s, transform .12s; }
+button:hover, summary:hover { background: var(--hover); }
+button:active { transform: scale(.93); }
+button:disabled { opacity: .3; cursor: default; }
+button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--accent); color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.island, #dock, .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+header { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 4; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.island { display: flex; align-items: center; gap: 2px; padding: 4px; pointer-events: auto; }
+#title { width: min(34vw, 320px); font-weight: 600; background: transparent; border-color: transparent; }
+#title:hover, #title:focus { border-color: var(--line); }
+#play { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; }
+
 details { position: relative; }
 summary { list-style: none; display: flex; align-items: center; justify-content: center; }
-details > div { position: absolute; right: 0; top: 36px; z-index: 5; display: grid; gap: 4px; width: 270px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0002; }
-details > div button { text-align: left; }
-kbd { font: 12px ui-monospace, monospace; background: #f1efea; border-radius: 4px; padding: 1px 5px; color: #555; }
+details > .card { position: absolute; left: -5px; top: 46px; display: grid; gap: 2px; width: 270px; padding: 6px; }
+details .card button { text-align: left; }
+kbd { font: 12px ui-monospace, monospace; background: var(--hover); border-radius: 4px; padding: 1px 5px; color: var(--muted); }
 details kbd { float: right; }
-main { flex: 1; overflow: auto; padding: 16px; position: relative; }
-#hint { text-align: center; color: #777; margin: 0 0 10px; }
-.page { margin: 0 auto 16px; background: #fff; box-shadow: 0 1px 6px #0002; content-visibility: auto; }
+
+#panel { position: fixed; z-index: 5; top: 64px; right: 10px; width: 290px; max-height: calc(100% - 80px); overflow: auto; display: grid; gap: 8px; padding: 14px; animation: rise .14s ease-out; }
+#panel label { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); }
+#panel label > :not([type="checkbox"]) { width: 170px; color: var(--ink); }
+#panel input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+
+#dock { position: fixed; z-index: 3; bottom: 12px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); overflow-x: auto; display: flex; gap: 8px; padding: 6px; }
+.group { display: flex; flex: none; gap: 2px; padding-right: 8px; border-right: 1px solid var(--line); }
+.group:last-child { border: 0; padding: 0; }
+#durations svg { width: 18px; height: 30px; display: block; margin: auto; }
+#rest { font-size: 20px; }
+#notes button { min-width: 40px; font-weight: 500; }
+#status { position: fixed; z-index: 2; bottom: 72px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--muted); background: var(--surface); border-radius: 99px; padding: 3px 12px; box-shadow: var(--shadow); pointer-events: none; }
+#zoom { position: fixed; z-index: 2; right: 10px; bottom: 76px; flex-direction: column; }
+
+#pop { position: fixed; z-index: 3; display: grid; gap: 4px; padding: 5px; width: max-content; max-width: calc(100% - 12px); animation: rise .12s ease-out; }
+#pop div { display: flex; gap: 2px; }
+#pop input { min-width: 0; width: 100px; }
+#pop #lyric { flex: 1; }
+
+main { height: 100%; overflow: auto; padding: 72px 16px 130px; scroll-padding: 140px 0; position: relative; }
+#hint { text-align: center; color: var(--muted); margin: 0 0 10px; }
+.page { margin: 0 auto 18px; background: #fff; box-shadow: var(--shadow); border-radius: 4px; content-visibility: auto; }
 .page svg { display: block; width: 100%; height: 100%; color: #111; touch-action: manipulation; cursor: crosshair; user-select: none; }
 svg text { font-family: Georgia, "Times New Roman", serif; }
 svg text.chord { font-family: system-ui, sans-serif; font-weight: 600; }
 svg text.title { font-weight: 700; }
 svg text.composer { font-style: italic; }
 .ink { fill: currentColor; }
-.sel { fill: #2f5fd02e; }
+.sel { fill: #4361d830; }
 .warn { fill: #e8a3002b; }
 g.ev { cursor: pointer; }
 g.ev.playing { color: #d1431f; }
-.ghost { color: #2f5fd0; opacity: .45; pointer-events: none; }
+.ghost { color: #4361d8; opacity: .45; pointer-events: none; }
 #blank-page { display: none; }
 #defs { position: absolute; }
-dialog { border: 1px solid var(--line); border-radius: 12px; max-width: 560px; }
-dialog::backdrop { background: #0005; }
-dialog form { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; max-width: 560px; box-shadow: var(--shadow); }
+dialog::backdrop { background: #0006; }
+dialog form { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.primary, .primary:hover { background: var(--accent); color: #fff; }
 th { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; }
-.small { font-size: 12px; color: #777; }
-#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.small { font-size: 12px; color: var(--muted); }
+#toast { position: fixed; z-index: 6; top: 68px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.on { opacity: 1; }
+@keyframes rise { from { opacity: 0; translate: 0 6px; } }
+
+@media (max-width: 700px) {
+  #title { width: 34vw; }
+  #print { font-size: 12px; }
+  #panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 70%; border-radius: 16px 16px 0 0; }
+  #dock { bottom: 8px; width: calc(100% - 12px); flex-wrap: wrap; justify-content: center; gap: 4px; padding: 4px; }
+  #dock button, #notes button { min-width: 34px; padding: 2px 6px; }
+  .group { padding-right: 4px; }
+  #status { bottom: 112px; max-width: calc(100% - 80px); overflow: hidden; text-overflow: ellipsis; }
+  #zoom { bottom: 138px; }
+  main { padding-bottom: 180px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
 
 @media print {
-  html, body { height: auto; background: #fff; }
-  body { display: block; }
-  header, #hint, #toast, dialog, .ghost, .sel, .warn { display: none !important; }
-  main { overflow: visible; padding: 0; }
-  .page { width: var(--paper-w) !important; height: var(--paper-h) !important; margin: 0; box-shadow: none; break-after: page; content-visibility: visible; }
+  html, body { height: auto; overflow: visible; background: #fff; }
+  header, #panel, #dock, #status, #pop, #zoom, #hint, #toast, dialog, .ghost, .sel, .warn { display: none !important; }
+  main { height: auto; overflow: visible; padding: 0; }
+  .page { width: var(--paper-w) !important; height: var(--paper-h) !important; margin: 0; box-shadow: none; border-radius: 0; break-after: page; content-visibility: visible; }
   .page:last-child { break-after: auto; }
   g.ev.playing { color: #111; }
   body.blank-sheet #pages { display: none; }
@@ -78,61 +114,76 @@ th { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; }
 </head>
 <body>
 <header>
-  <div class="bar">
-    <input id="title" class="grow" placeholder="Título" maxlength="120" aria-label="Título">
-    <input id="composer" placeholder="Autor" maxlength="120" aria-label="Autor">
-    <button id="play" class="primary" title="Tararear (Espacio)">▶ Tararear</button>
-    <button id="print" title="Imprimir o guardar como PDF (Ctrl+P)">Imprimir</button>
+  <div class="island">
     <details id="menu">
-      <summary title="Más opciones">☰</summary>
-      <div>
+      <summary title="Menú" aria-label="Menú">☰</summary>
+      <div class="card">
         <button id="new">Nueva partitura</button>
         <button id="open">Abrir archivo… <kbd>Ctrl O</kbd></button>
         <button id="save">Guardar archivo <kbd>Ctrl S</kbd></button>
         <button id="blank">Imprimir hoja pentagramada…</button>
-        <label>Papel <select id="paper"><option value="a4">A4</option><option value="letter">Carta</option></select></label>
-        <label><input type="checkbox" id="sound"> Sonar al escribir</label>
         <button id="help-open">Ayuda y atajos <kbd>?</kbd></button>
       </div>
     </details>
+    <input id="title" placeholder="Sin título" maxlength="120" aria-label="Título">
   </div>
-  <div class="bar scroll">
-    <label>Clave <select id="clef"><option value="treble">Sol</option><option value="bass">Fa</option></select></label>
-    <label>Armadura <select id="key"></select></label>
-    <label>Compás <select id="time"></select></label>
-    <label>Tempo <input id="tempo" type="number" min="30" max="300" step="1"></label>
-    <span class="grow"></span>
-    <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
-    <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
-    <button id="zoom-out" title="Alejar">−</button>
-    <button id="zoom-in" title="Acercar">+</button>
-  </div>
-  <div class="bar tools scroll">
-    <span class="group" id="durations"></span>
-    <span class="group">
-      <button id="dot" title="Puntillo ( . )">•</button>
-      <button id="rest" title="Silencio (R)">Silencio</button>
-      <button id="tie" title="Ligar: seleccioná varias notas, o ligá la última con la próxima (T)">⁀ Ligar</button>
-      <button id="triplet" title="Tresillo (V)">3</button>
-    </span>
-    <span class="group">
-      <button data-acc="-1" title="Bemol ( - )">♭</button>
-      <button data-acc="0" title="Becuadro (N)">♮</button>
-      <button data-acc="1" title="Sostenido ( + )">♯</button>
-    </span>
-    <span class="group" id="notes"></span>
-    <span class="group">
-      <button id="repeat-start" title="Abrir repetición en este compás ( [ )">𝄆</button>
-      <button id="repeat-end" title="Cerrar repetición en este compás ( ] )">𝄇</button>
-      <button id="delete" title="Borrar (Supr)">⌫</button>
-    </span>
-  </div>
-  <div class="bar">
-    <label>Acorde <input id="chord" size="8" maxlength="16" title="Cifrado de la nota seleccionada (K)"></label>
-    <label class="grow">Letra <input id="lyric" maxlength="32" title="Sílaba de la nota seleccionada (L). Espacio pasa a la siguiente"></label>
-    <output id="status" aria-live="polite"></output>
+  <div class="island">
+    <button id="settings" title="Ajustes" aria-label="Ajustes" aria-expanded="false">⚙</button>
+    <button id="print" title="Imprimir o guardar como PDF (Ctrl+P)">Imprimir</button>
+    <button id="play" title="Tararear (Espacio)" aria-label="Tararear">▶</button>
   </div>
 </header>
+
+<aside id="panel" class="card" hidden aria-label="Ajustes">
+  <label>Autor <input id="composer" maxlength="120"></label>
+  <label>Clave <select id="clef"><option value="treble">Sol</option><option value="bass">Fa</option></select></label>
+  <label>Armadura <select id="key"></select></label>
+  <label>Compás <select id="time"></select></label>
+  <label>Tempo <input id="tempo" type="number" min="30" max="300" step="1"></label>
+  <hr>
+  <label>Papel <select id="paper"><option value="a4">A4</option><option value="letter">Carta</option></select></label>
+  <label>Tema <select id="theme"><option value="auto">Del sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+  <label>Sonar al escribir <input type="checkbox" id="sound"></label>
+</aside>
+
+<nav id="dock" aria-label="Escritura">
+  <span class="group" id="durations"></span>
+  <span class="group">
+    <button id="rest" title="Silencio (R)">𝄽</button>
+    <button id="dot" title="Puntillo ( . )">•</button>
+    <button id="triplet" title="Tresillo (V)">³</button>
+    <button id="tie" title="Ligar: seleccioná varias notas, o ligá la última con la próxima (T)">⁀</button>
+  </span>
+  <span class="group" id="notes"></span>
+  <span class="group">
+    <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
+    <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+  </span>
+</nav>
+<output id="status" aria-live="polite"></output>
+
+<div id="pop" class="card" hidden role="toolbar" aria-label="Nota seleccionada">
+  <div>
+    <button data-acc="-1" title="Bemol ( - )">♭</button>
+    <button data-acc="0" title="Becuadro (N)">♮</button>
+    <button data-acc="1" title="Sostenido ( + )">♯</button>
+    <button data-cmd="tie" title="Ligar (T)">⁀</button>
+    <button data-cmd="dot" title="Puntillo ( . )">•</button>
+    <button data-cmd="repeat_start" title="Abrir repetición en este compás ( [ )">𝄆</button>
+    <button data-cmd="repeat_end" title="Cerrar repetición en este compás ( ] )">𝄇</button>
+    <button data-cmd="backspace" title="Borrar (Supr)">⌫</button>
+  </div>
+  <div>
+    <input id="chord" maxlength="16" placeholder="Acorde" aria-label="Acorde" title="Cifrado (K)">
+    <input id="lyric" maxlength="32" placeholder="Letra" aria-label="Letra" title="Sílaba (L). Espacio pasa a la siguiente">
+  </div>
+</div>
+
+<div id="zoom" class="island">
+  <button id="zoom-out" title="Alejar">−</button>
+  <button id="zoom-in" title="Acercar">+</button>
+</div>
+
 <main id="main">
   <p id="hint">Hacé clic en el pentagrama o tocá <kbd>A</kbd>–<kbd>G</kbd> para escribir la primera nota.</p>
   <div id="pages"></div>
@@ -239,6 +290,7 @@ function pageSize() {
 }
 
 function sizePages() {
+  requestAnimationFrame(placePop);
   const { w, h } = pageSize();
   const fit = Math.min($("#main").clientWidth - 32, 900);
   for (const el of $("#pages").children) {
@@ -282,7 +334,6 @@ function draw(scroll) {
   const time = `${score.beats}/${score.beat_unit}`;
   if (![...$("#time").options].some((o) => o.value === time)) $("#time").add(new Option(time));
   $("#time").value = time;
-  $("#chord").disabled = $("#lyric").disabled = !score.events.length;
   $("#undo").disabled = !state.canUndo;
   $("#redo").disabled = !state.canRedo;
   $("#hint").hidden = score.events.length > 0;
@@ -293,9 +344,35 @@ function draw(scroll) {
   press($("#triplet"), state.triplet);
   press($("#tie"), state.tie);
   for (const b of document.querySelectorAll("[data-acc]")) press(b, state.pitch?.alter === +b.dataset.acc && state.pitch.alter !== 0);
+  press($('[data-cmd="tie"]'), state.tie);
+  press($('[data-cmd="dot"]'), state.head !== null && state.dot);
   status(describe());
   const last = state.head ?? score.events.length - 1;
   if (scroll) $(`g[data-i="${last}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  placePop();
+}
+
+/** Coloca el menú de la nota seleccionada sobre ella, sin taparla ni tapar su pentagrama. */
+function placePop() {
+  const pop = $("#pop");
+  const i = view?.state.head ?? null;
+  const note = i === null || player ? null : $(`g[data-i="${i}"]`);
+  const sys = note && view.layout.systems.find((s) => i >= s.first && i < s.end);
+  if (!sys) return void (pop.hidden = true);
+  pop.hidden = false;
+  const svg = note.closest("svg").getBoundingClientRect();
+  const k = svg.width / view.layout.width;
+  const n = note.getBoundingClientRect();
+  // Fuera de todo el renglón, para dejar a la vista sus acordes y su letra.
+  const top = Math.min(n.top, svg.top + sys.top * k) - 6;
+  const bottom = Math.max(n.bottom, svg.top + sys.bottom * k) + 6;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const y = top - h >= 62 ? top - h : bottom;
+  pop.style.left = Math.min(innerWidth - w - 6, Math.max(6, n.left + n.width / 2 - w / 2)) + "px";
+  pop.style.top = y + "px";
+  // Fuera de la vista se esconde, salvo que se esté escribiendo en él.
+  const gone = n.bottom < 60 || n.top > innerHeight - 70;
+  pop.style.visibility = gone && !pop.contains(document.activeElement) ? "hidden" : "";
 }
 
 const pitchName = (p) => NAMES[((p.d % 7) + 7) % 7] + ["𝄫", "♭", "", "♯", "𝄪"][p.alter + 2] + " " + Math.floor(p.d / 7);
@@ -449,7 +526,8 @@ function play() {
   schedule();
   player = { out, timer: setInterval(schedule, 200) };
   player.frame = requestAnimationFrame(follow);
-  $("#play").textContent = "■ Detener";
+  $("#play").textContent = "■";
+  placePop();
 }
 
 function light(i) {
@@ -466,7 +544,8 @@ function stop() {
   player.out.disconnect();
   player = null;
   document.querySelector("g.playing")?.classList.remove("playing");
-  $("#play").textContent = "▶ Tararear";
+  $("#play").textContent = "▶";
+  placePop();
 }
 
 /* ---------- Archivos e impresión ---------- */
@@ -532,8 +611,9 @@ function textKeys(ev) {
 }
 
 const focusText = (id) => {
+  if (!view.score.events.length) return toast("Primero escribí una nota.");
+  if (view.state.head === null) edit("select", { index: view.score.events.length - 1, extend: false });
   const el = $("#" + id);
-  if (el.disabled) return toast("Primero escribí una nota.");
   el.focus();
   el.select();
 };
@@ -628,20 +708,39 @@ function setup() {
   });
   for (const t of ["4/4", "3/4", "2/4", "2/2", "3/8", "6/8", "9/8", "12/8", "5/4"]) $("#time").add(new Option(t));
 
-  const simple = { dot: "dot", rest: "rest", tie: "tie", triplet: "triplet", delete: "backspace", undo: "undo", redo: "redo",
-    "repeat-start": "repeat_start", "repeat-end": "repeat_end" };
+  const simple = { dot: "dot", rest: "rest", tie: "tie", triplet: "triplet", undo: "undo", redo: "redo",
+    };
   for (const [id, cmd] of Object.entries(simple)) $("#" + id).onclick = () => edit(cmd);
   for (const b of document.querySelectorAll("[data-acc]")) b.onclick = () => edit("accidental", { alter: +b.dataset.acc });
   // Los botones no roban el foco: el teclado sigue escribiendo notas.
-  document.querySelector("header").addEventListener("mousedown", (ev) => ev.target.closest("button, summary") && ev.preventDefault());
+  document.addEventListener("mousedown", (ev) => !ev.target.closest("dialog") && ev.target.closest("button, summary") && ev.preventDefault());
+  for (const b of document.querySelectorAll("[data-cmd]")) b.onclick = () => edit(b.dataset.cmd);
 
-  for (const field of ["chord", "lyric"]) {
-    $("#" + field).onfocus = (ev) => {
-      if (view.state.head !== null) return;
-      edit("select", { index: view.score.events.length - 1, extend: false });
-      ev.target.select();
-    };
-  }
+  const panel = $("#panel");
+  const showPanel = (on) => {
+    panel.hidden = !on;
+    $("#settings").setAttribute("aria-expanded", on);
+  };
+  $("#settings").onclick = () => showPanel(panel.hidden);
+  document.addEventListener("pointerdown", (ev) => !ev.target.closest("#panel, #settings") && showPanel(false));
+  addEventListener("keydown", (ev) => ev.key === "Escape" && showPanel(false));
+
+  const theme = (value) => {
+    if (value === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = value;
+    localStorage.setItem(STORE + ".theme", value);
+  };
+  $("#theme").value = localStorage.getItem(STORE + ".theme") || "auto";
+  theme($("#theme").value);
+  $("#theme").onchange = (ev) => theme(ev.target.value);
+
+  $("#main").addEventListener("scroll", placePop, { passive: true });
+  $("#main").addEventListener("wheel", (ev) => {
+    if (!ev.ctrlKey) return;
+    ev.preventDefault();
+    setZoom(zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1));
+  }, { passive: false });
+
   for (const field of ["title", "composer", "chord", "lyric"]) {
     $("#" + field).oninput = (ev) => {
       edit("text", { field, value: ev.target.value });
@@ -655,7 +754,7 @@ function setup() {
     meta({ beats, beat_unit });
   };
   $("#tempo").onchange = (ev) => meta({ tempo: Math.min(300, Math.max(30, Math.round(+ev.target.value) || 90)) });
-  for (const el of document.querySelectorAll("header select")) el.addEventListener("change", () => el.blur());
+  for (const el of document.querySelectorAll("#panel select")) el.addEventListener("change", () => el.blur());
 
   $("#paper").value = paper;
   $("#paper").onchange = (ev) => {
