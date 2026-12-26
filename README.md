@@ -1,6 +1,6 @@
 # Partituras
 
-Editor minimalista para escribir melodías, imprimirlas y escucharlas tarareadas. Autor: Santiago Ponte.
+Editor minimalista para escribir melodías, imprimirlas y escucharlas tarareadas.
 
 ## Usar
 
