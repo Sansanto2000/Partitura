@@ -22,9 +22,12 @@ const url = "file://" + path.join(__dirname, "..", "dist", "partituras.html");
 
   // Metadatos.
   await page.fill("#title", "Canción de prueba");
+  await page.click("#settings");
   await page.fill("#composer", "Santiago Ponte");
   await page.selectOption("#key", "1");
   await page.locator("#composer").blur();
+  await page.keyboard.press("Escape");
+  assert.ok(await page.isHidden("#panel"));
 
   // Carga por teclado: corcheas, puntillo, silencio, alteración, ligadura, tresillo, repetición.
   await keys("3 c d e f 4 g a b C 3 . e 4 d 2 c");
@@ -78,6 +81,26 @@ const url = "file://" + path.join(__dirname, "..", "dist", "partituras.html");
   assert.ok(await page.locator("path.slur").count() > 0);
   await keys("Backspace Backspace");
 
+  // Menú sobre la nota: aparece al seleccionar, sin tapar la nota, y sus botones actúan.
+  await keys("Escape");
+  assert.ok(await page.isHidden("#pop"));
+  await page.evaluate(() => edit("select", { index: 3, extend: false }));
+  const pop = await page.locator("#pop").boundingBox();
+  const note = await page.locator('g[data-i="3"]').boundingBox();
+  assert.ok(pop.y + pop.height <= note.y || pop.y >= note.y + note.height, "el menú no tapa la nota");
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${out}/menu.png` });
+  await page.click('#pop [data-acc="-1"]');
+  assert.strictEqual((await events())[3].pitch.alter, -1);
+  await keys("Control+z Escape");
+
+  // Tema oscuro: se aplica y se recuerda; la hoja sigue blanca.
+  await page.click("#settings");
+  await page.selectOption("#theme", "dark");
+  await keys("Escape");
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector(".page")).backgroundColor), "rgb(255, 255, 255)");
+  await page.screenshot({ path: `${out}/oscuro.png` });
+
   // Autoguardado.
   await page.reload();
   await page.waitForSelector("body[data-ready]");
@@ -129,6 +152,10 @@ const url = "file://" + path.join(__dirname, "..", "dist", "partituras.html");
   // Pantalla chica.
   await page.setViewportSize({ width: 390, height: 780 });
   await page.screenshot({ path: `${out}/celular.png` });
+  for (const b of await page.locator("#dock button").all()) {
+    const box = await b.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, "todo el dock entra en el celular");
+  }
   await page.setViewportSize({ width: 1280, height: 860 });
 
   // Rendimiento con CPU seis veces más lenta.

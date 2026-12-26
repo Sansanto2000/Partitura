@@ -64,6 +64,7 @@ function pageSize() {
 }
 
 function sizePages() {
+  requestAnimationFrame(placePop);
   const { w, h } = pageSize();
   const fit = Math.min($("#main").clientWidth - 32, 900);
   for (const el of $("#pages").children) {
@@ -107,7 +108,6 @@ function draw(scroll) {
   const time = `${score.beats}/${score.beat_unit}`;
   if (![...$("#time").options].some((o) => o.value === time)) $("#time").add(new Option(time));
   $("#time").value = time;
-  $("#chord").disabled = $("#lyric").disabled = !score.events.length;
   $("#undo").disabled = !state.canUndo;
   $("#redo").disabled = !state.canRedo;
   $("#hint").hidden = score.events.length > 0;
@@ -118,9 +118,35 @@ function draw(scroll) {
   press($("#triplet"), state.triplet);
   press($("#tie"), state.tie);
   for (const b of document.querySelectorAll("[data-acc]")) press(b, state.pitch?.alter === +b.dataset.acc && state.pitch.alter !== 0);
+  press($('[data-cmd="tie"]'), state.tie);
+  press($('[data-cmd="dot"]'), state.head !== null && state.dot);
   status(describe());
   const last = state.head ?? score.events.length - 1;
   if (scroll) $(`g[data-i="${last}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  placePop();
+}
+
+/** Coloca el menú de la nota seleccionada sobre ella, sin taparla ni tapar su pentagrama. */
+function placePop() {
+  const pop = $("#pop");
+  const i = view?.state.head ?? null;
+  const note = i === null || player ? null : $(`g[data-i="${i}"]`);
+  const sys = note && view.layout.systems.find((s) => i >= s.first && i < s.end);
+  if (!sys) return void (pop.hidden = true);
+  pop.hidden = false;
+  const svg = note.closest("svg").getBoundingClientRect();
+  const k = svg.width / view.layout.width;
+  const n = note.getBoundingClientRect();
+  // Fuera de todo el renglón, para dejar a la vista sus acordes y su letra.
+  const top = Math.min(n.top, svg.top + sys.top * k) - 6;
+  const bottom = Math.max(n.bottom, svg.top + sys.bottom * k) + 6;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const y = top - h >= 62 ? top - h : bottom;
+  pop.style.left = Math.min(innerWidth - w - 6, Math.max(6, n.left + n.width / 2 - w / 2)) + "px";
+  pop.style.top = y + "px";
+  // Fuera de la vista se esconde, salvo que se esté escribiendo en él.
+  const gone = n.bottom < 60 || n.top > innerHeight - 70;
+  pop.style.visibility = gone && !pop.contains(document.activeElement) ? "hidden" : "";
 }
 
 const pitchName = (p) => NAMES[((p.d % 7) + 7) % 7] + ["𝄫", "♭", "", "♯", "𝄪"][p.alter + 2] + " " + Math.floor(p.d / 7);
@@ -274,7 +300,8 @@ function play() {
   schedule();
   player = { out, timer: setInterval(schedule, 200) };
   player.frame = requestAnimationFrame(follow);
-  $("#play").textContent = "■ Detener";
+  $("#play").textContent = "■";
+  placePop();
 }
 
 function light(i) {
@@ -291,7 +318,8 @@ function stop() {
   player.out.disconnect();
   player = null;
   document.querySelector("g.playing")?.classList.remove("playing");
-  $("#play").textContent = "▶ Tararear";
+  $("#play").textContent = "▶";
+  placePop();
 }
 
 /* ---------- Archivos e impresión ---------- */
@@ -357,8 +385,9 @@ function textKeys(ev) {
 }
 
 const focusText = (id) => {
+  if (!view.score.events.length) return toast("Primero escribí una nota.");
+  if (view.state.head === null) edit("select", { index: view.score.events.length - 1, extend: false });
   const el = $("#" + id);
-  if (el.disabled) return toast("Primero escribí una nota.");
   el.focus();
   el.select();
 };
@@ -453,20 +482,39 @@ function setup() {
   });
   for (const t of ["4/4", "3/4", "2/4", "2/2", "3/8", "6/8", "9/8", "12/8", "5/4"]) $("#time").add(new Option(t));
 
-  const simple = { dot: "dot", rest: "rest", tie: "tie", triplet: "triplet", delete: "backspace", undo: "undo", redo: "redo",
-    "repeat-start": "repeat_start", "repeat-end": "repeat_end" };
+  const simple = { dot: "dot", rest: "rest", tie: "tie", triplet: "triplet", undo: "undo", redo: "redo",
+    };
   for (const [id, cmd] of Object.entries(simple)) $("#" + id).onclick = () => edit(cmd);
   for (const b of document.querySelectorAll("[data-acc]")) b.onclick = () => edit("accidental", { alter: +b.dataset.acc });
   // Los botones no roban el foco: el teclado sigue escribiendo notas.
-  document.querySelector("header").addEventListener("mousedown", (ev) => ev.target.closest("button, summary") && ev.preventDefault());
+  document.addEventListener("mousedown", (ev) => !ev.target.closest("dialog") && ev.target.closest("button, summary") && ev.preventDefault());
+  for (const b of document.querySelectorAll("[data-cmd]")) b.onclick = () => edit(b.dataset.cmd);
 
-  for (const field of ["chord", "lyric"]) {
-    $("#" + field).onfocus = (ev) => {
-      if (view.state.head !== null) return;
-      edit("select", { index: view.score.events.length - 1, extend: false });
-      ev.target.select();
-    };
-  }
+  const panel = $("#panel");
+  const showPanel = (on) => {
+    panel.hidden = !on;
+    $("#settings").setAttribute("aria-expanded", on);
+  };
+  $("#settings").onclick = () => showPanel(panel.hidden);
+  document.addEventListener("pointerdown", (ev) => !ev.target.closest("#panel, #settings") && showPanel(false));
+  addEventListener("keydown", (ev) => ev.key === "Escape" && showPanel(false));
+
+  const theme = (value) => {
+    if (value === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = value;
+    localStorage.setItem(STORE + ".theme", value);
+  };
+  $("#theme").value = localStorage.getItem(STORE + ".theme") || "auto";
+  theme($("#theme").value);
+  $("#theme").onchange = (ev) => theme(ev.target.value);
+
+  $("#main").addEventListener("scroll", placePop, { passive: true });
+  $("#main").addEventListener("wheel", (ev) => {
+    if (!ev.ctrlKey) return;
+    ev.preventDefault();
+    setZoom(zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1));
+  }, { passive: false });
+
   for (const field of ["title", "composer", "chord", "lyric"]) {
     $("#" + field).oninput = (ev) => {
       edit("text", { field, value: ev.target.value });
@@ -480,7 +528,7 @@ function setup() {
     meta({ beats, beat_unit });
   };
   $("#tempo").onchange = (ev) => meta({ tempo: Math.min(300, Math.max(30, Math.round(+ev.target.value) || 90)) });
-  for (const el of document.querySelectorAll("header select")) el.addEventListener("change", () => el.blur());
+  for (const el of document.querySelectorAll("#panel select")) el.addEventListener("change", () => el.blur());
 
   $("#paper").value = paper;
   $("#paper").onchange = (ev) => {

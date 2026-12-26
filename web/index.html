@@ -9,61 +9,76 @@
 </head>
 <body>
 <header>
-  <div class="bar">
-    <input id="title" class="grow" placeholder="Título" maxlength="120" aria-label="Título">
-    <input id="composer" placeholder="Autor" maxlength="120" aria-label="Autor">
-    <button id="play" class="primary" title="Tararear (Espacio)">▶ Tararear</button>
-    <button id="print" title="Imprimir o guardar como PDF (Ctrl+P)">Imprimir</button>
+  <div class="island">
     <details id="menu">
-      <summary title="Más opciones">☰</summary>
-      <div>
+      <summary title="Menú" aria-label="Menú">☰</summary>
+      <div class="card">
         <button id="new">Nueva partitura</button>
         <button id="open">Abrir archivo… <kbd>Ctrl O</kbd></button>
         <button id="save">Guardar archivo <kbd>Ctrl S</kbd></button>
         <button id="blank">Imprimir hoja pentagramada…</button>
-        <label>Papel <select id="paper"><option value="a4">A4</option><option value="letter">Carta</option></select></label>
-        <label><input type="checkbox" id="sound"> Sonar al escribir</label>
         <button id="help-open">Ayuda y atajos <kbd>?</kbd></button>
       </div>
     </details>
+    <input id="title" placeholder="Sin título" maxlength="120" aria-label="Título">
   </div>
-  <div class="bar scroll">
-    <label>Clave <select id="clef"><option value="treble">Sol</option><option value="bass">Fa</option></select></label>
-    <label>Armadura <select id="key"></select></label>
-    <label>Compás <select id="time"></select></label>
-    <label>Tempo <input id="tempo" type="number" min="30" max="300" step="1"></label>
-    <span class="grow"></span>
-    <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
-    <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
-    <button id="zoom-out" title="Alejar">−</button>
-    <button id="zoom-in" title="Acercar">+</button>
-  </div>
-  <div class="bar tools scroll">
-    <span class="group" id="durations"></span>
-    <span class="group">
-      <button id="dot" title="Puntillo ( . )">•</button>
-      <button id="rest" title="Silencio (R)">Silencio</button>
-      <button id="tie" title="Ligar: seleccioná varias notas, o ligá la última con la próxima (T)">⁀ Ligar</button>
-      <button id="triplet" title="Tresillo (V)">3</button>
-    </span>
-    <span class="group">
-      <button data-acc="-1" title="Bemol ( - )">♭</button>
-      <button data-acc="0" title="Becuadro (N)">♮</button>
-      <button data-acc="1" title="Sostenido ( + )">♯</button>
-    </span>
-    <span class="group" id="notes"></span>
-    <span class="group">
-      <button id="repeat-start" title="Abrir repetición en este compás ( [ )">𝄆</button>
-      <button id="repeat-end" title="Cerrar repetición en este compás ( ] )">𝄇</button>
-      <button id="delete" title="Borrar (Supr)">⌫</button>
-    </span>
-  </div>
-  <div class="bar">
-    <label>Acorde <input id="chord" size="8" maxlength="16" title="Cifrado de la nota seleccionada (K)"></label>
-    <label class="grow">Letra <input id="lyric" maxlength="32" title="Sílaba de la nota seleccionada (L). Espacio pasa a la siguiente"></label>
-    <output id="status" aria-live="polite"></output>
+  <div class="island">
+    <button id="settings" title="Ajustes" aria-label="Ajustes" aria-expanded="false">⚙</button>
+    <button id="print" title="Imprimir o guardar como PDF (Ctrl+P)">Imprimir</button>
+    <button id="play" title="Tararear (Espacio)" aria-label="Tararear">▶</button>
   </div>
 </header>
+
+<aside id="panel" class="card" hidden aria-label="Ajustes">
+  <label>Autor <input id="composer" maxlength="120"></label>
+  <label>Clave <select id="clef"><option value="treble">Sol</option><option value="bass">Fa</option></select></label>
+  <label>Armadura <select id="key"></select></label>
+  <label>Compás <select id="time"></select></label>
+  <label>Tempo <input id="tempo" type="number" min="30" max="300" step="1"></label>
+  <hr>
+  <label>Papel <select id="paper"><option value="a4">A4</option><option value="letter">Carta</option></select></label>
+  <label>Tema <select id="theme"><option value="auto">Del sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+  <label>Sonar al escribir <input type="checkbox" id="sound"></label>
+</aside>
+
+<nav id="dock" aria-label="Escritura">
+  <span class="group" id="durations"></span>
+  <span class="group">
+    <button id="rest" title="Silencio (R)">𝄽</button>
+    <button id="dot" title="Puntillo ( . )">•</button>
+    <button id="triplet" title="Tresillo (V)">³</button>
+    <button id="tie" title="Ligar: seleccioná varias notas, o ligá la última con la próxima (T)">⁀</button>
+  </span>
+  <span class="group" id="notes"></span>
+  <span class="group">
+    <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
+    <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+  </span>
+</nav>
+<output id="status" aria-live="polite"></output>
+
+<div id="pop" class="card" hidden role="toolbar" aria-label="Nota seleccionada">
+  <div>
+    <button data-acc="-1" title="Bemol ( - )">♭</button>
+    <button data-acc="0" title="Becuadro (N)">♮</button>
+    <button data-acc="1" title="Sostenido ( + )">♯</button>
+    <button data-cmd="tie" title="Ligar (T)">⁀</button>
+    <button data-cmd="dot" title="Puntillo ( . )">•</button>
+    <button data-cmd="repeat_start" title="Abrir repetición en este compás ( [ )">𝄆</button>
+    <button data-cmd="repeat_end" title="Cerrar repetición en este compás ( ] )">𝄇</button>
+    <button data-cmd="backspace" title="Borrar (Supr)">⌫</button>
+  </div>
+  <div>
+    <input id="chord" maxlength="16" placeholder="Acorde" aria-label="Acorde" title="Cifrado (K)">
+    <input id="lyric" maxlength="32" placeholder="Letra" aria-label="Letra" title="Sílaba (L). Espacio pasa a la siguiente">
+  </div>
+</div>
+
+<div id="zoom" class="island">
+  <button id="zoom-out" title="Alejar">−</button>
+  <button id="zoom-in" title="Acercar">+</button>
+</div>
+
 <main id="main">
   <p id="hint">Hacé clic en el pentagrama o tocá <kbd>A</kbd>–<kbd>G</kbd> para escribir la primera nota.</p>
   <div id="pages"></div>

@@ -8,6 +8,10 @@ Descargá `dist/partituras.html` y abrilo con doble clic. Funciona sin internet 
 
 El trabajo se guarda solo en el navegador. Para conservarlo o llevarlo a otro equipo usá **☰ → Guardar archivo**.
 
+## Pantalla
+
+La partitura ocupa toda la ventana. Abajo está el dock para escribir; al seleccionar una nota aparece su menú (alteraciones, ligadura, acorde, letra, repetición y borrar). En **⚙** están el autor, la clave, la armadura, el compás, el tempo, el papel y el tema claro u oscuro.
+
 ## Qué hace
 
 - Un pentagrama en clave de sol o fa, con armadura, compás y tempo.
